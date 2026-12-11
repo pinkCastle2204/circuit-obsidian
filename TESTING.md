@@ -96,3 +96,19 @@
 4. **Shortcuts overlay & mobile ergonomics:**
    - Press `?` (or click `?` in toolbar) to verify all shortcuts are documented.
    - Test on iPad/phone or responsive mobile emulation (`<= 768px`): verify bottom sheets, >= 44px controls, and two-finger pan/pinch.
+
+---
+
+## Milestone 5: Export, Netlist & Release Readiness
+1. **SVG Export:**
+   - Place cursor in a ```` ```circuit ```` block and run `Circuit Sketch: Export circuit as SVG`.
+   - Choose light background (and separately test transparent background), export to `attachments/`, and inspect the `.svg` outside Obsidian (browser/image viewer) to verify colors are self-contained and theme-independent.
+2. **PNG Export:**
+   - Run `Circuit Sketch: Export circuit as PNG` with `2x` scale and "Embed in note" enabled.
+   - Verify crisp high-DPI `.png` is saved in `attachments/` and `![[...]]` renders cleanly below the block.
+3. **SPICE Netlist:**
+   - Build a simple RC circuit (`battery`, `resistor`, `capacitor`, `ground`) and run `Circuit Sketch: Copy SPICE netlist`.
+   - Paste clipboard contents and verify valid SPICE node mapping (`0` for ground, matching nodes for connected pins, `.end` terminator).
+4. **Bundle & Guidelines Check:**
+   - Run `npm run build && npm test && npm run lint && npm run format:check`.
+   - Confirm `main.js` < 250 KB, `manifest.json` + `versions.json` + `styles.css` + `LICENSE` + `.github/workflows/release.yml` exist cleanly.

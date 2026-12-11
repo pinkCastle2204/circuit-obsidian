@@ -103,6 +103,7 @@ export class CircuitSvgScene {
   private wireMap = new Map<string, ElementCacheEntry<SVGGElement>>();
   private junctionMap = new Map<string, ElementCacheEntry<SVGCircleElement>>();
   private labelMap = new Map<string, ElementCacheEntry<SVGGElement>>();
+  lastRoutedWires: RoutedWire[] = [];
 
   constructor(svg?: SVGSVGElement) {
     this.svg = svg ?? document.createElementNS(SVG_NS, "svg");
@@ -197,6 +198,7 @@ export class CircuitSvgScene {
 
     // 2. Route & compute junctions/crossings
     const routedWires = routeAllWires(doc, partsById, lookupSymbol);
+    this.lastRoutedWires = routedWires;
     const junctions = computeJunctions(doc, routedWires, lookupSymbol);
     const crossings =
       style.wireCrossingStyle === "hop"

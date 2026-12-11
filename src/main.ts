@@ -5,13 +5,19 @@ import {
   type MarkdownFileInfo,
   type MarkdownView,
 } from "obsidian";
+import { generateSpiceNetlist } from "./export/netlist";
 import { strings } from "./i18n/en";
 import { serializeCircuitDoc } from "./model/serialize";
 import { createEmptyDoc, type CircuitDoc } from "./model/types";
 import { parseCircuitJson } from "./model/validate";
 import { createCircuitCodeblockProcessor } from "./obsidian/codeblock";
 import { CircuitEditorModal } from "./obsidian/editor-modal";
-import { findCircuitBlockAtLine } from "./obsidian/markdown-blocks";
+import { CircuitExportModal } from "./obsidian/export-modal";
+import {
+  findCircuitBlockAtLine,
+  findCircuitBlocksInMarkdown,
+  type CircuitBlockSpan,
+} from "./obsidian/markdown-blocks";
 import type { BlockWriteTarget } from "./obsidian/writeback";
 import type { RenderStyleOptions } from "./render/theme";
 import {
@@ -20,6 +26,30 @@ import {
   type CircuitSketchSettings,
 } from "./settings";
 import { initSymbols } from "./symbols";
+
+function resolveTargetCircuitBlock(
+  editor: Editor,
+): { block: CircuitBlockSpan; doc: CircuitDoc } | null {
+  const text = editor.getValue();
+  const cursor = editor.getCursor();
+  let block = findCircuitBlockAtLine(text, cursor.line);
+  if (!block) {
+    const all = findCircuitBlocksInMarkdown(text);
+    if (all.length === 1 && all[0]) {
+      block = all[0];
+    }
+  }
+  if (!block) {
+    new Notice(strings.writeback.noBlockAtCursor);
+    return null;
+  }
+  const parsed = parseCircuitJson(block.rawBody);
+  if (!parsed.ok) {
+    new Notice(`${strings.codeblock.errorTitle}: ${parsed.error.message}`);
+    return null;
+  }
+  return { block, doc: parsed.doc };
+}
 
 export default class CircuitSketchPlugin extends Plugin {
   settings: CircuitSketchSettings = { ...DEFAULT_SETTINGS };
@@ -107,26 +137,79 @@ export default class CircuitSketchPlugin extends Plugin {
         editor: Editor,
         ctx: MarkdownView | MarkdownFileInfo,
       ) => {
-        const cursor = editor.getCursor();
-        const block = findCircuitBlockAtLine(editor.getValue(), cursor.line);
-        if (!block || !ctx.file) {
-          new Notice(strings.writeback.noBlockAtCursor);
-          return;
-        }
-        const parsed = parseCircuitJson(block.rawBody);
-        if (!parsed.ok) {
-          new Notice(
-            `${strings.codeblock.errorTitle}: ${parsed.error.message}`,
-          );
-          return;
-        }
-        this.openEditorModal(parsed.doc, {
+        const resolved = resolveTargetCircuitBlock(editor);
+        if (!resolved || !ctx.file) return;
+        this.openEditorModal(resolved.doc, {
           sourcePath: ctx.file.path,
-          originalSource: block.rawBody,
-          lineStart: block.fenceStartLine,
-          lineEnd: block.fenceEndLine,
-          blockIndex: block.index,
+          originalSource: resolved.block.rawBody,
+          lineStart: resolved.block.fenceStartLine,
+          lineEnd: resolved.block.fenceEndLine,
+          blockIndex: resolved.block.index,
         });
+      },
+    });
+
+    this.addCommand({
+      id: "export-circuit-svg",
+      name: strings.commands.exportSvg,
+      editorCallback: (
+        editor: Editor,
+        ctx: MarkdownView | MarkdownFileInfo,
+      ) => {
+        const resolved = resolveTargetCircuitBlock(editor);
+        if (!resolved) return;
+        new CircuitExportModal({
+          app: this.app,
+          doc: resolved.doc,
+          format: "svg",
+          defaultScale: this.settings.defaultExportScale,
+          defaultFolder: this.settings.exportFolder,
+          style: this.getStyleOptions(),
+          noteFile: ctx.file ?? null,
+          editor,
+          insertAfterLine: resolved.block.fenceEndLine,
+        }).open();
+      },
+    });
+
+    this.addCommand({
+      id: "export-circuit-png",
+      name: strings.commands.exportPng,
+      editorCallback: (
+        editor: Editor,
+        ctx: MarkdownView | MarkdownFileInfo,
+      ) => {
+        const resolved = resolveTargetCircuitBlock(editor);
+        if (!resolved) return;
+        new CircuitExportModal({
+          app: this.app,
+          doc: resolved.doc,
+          format: "png",
+          defaultScale: this.settings.defaultExportScale,
+          defaultFolder: this.settings.exportFolder,
+          style: this.getStyleOptions(),
+          noteFile: ctx.file ?? null,
+          editor,
+          insertAfterLine: resolved.block.fenceEndLine,
+        }).open();
+      },
+    });
+
+    this.addCommand({
+      id: "copy-spice-netlist",
+      name: strings.commands.copySpiceNetlist,
+      editorCallback: async (editor: Editor) => {
+        const resolved = resolveTargetCircuitBlock(editor);
+        if (!resolved) return;
+        const result = generateSpiceNetlist(resolved.doc);
+        if (navigator.clipboard?.writeText) {
+          await navigator.clipboard.writeText(result.spice);
+          new Notice(
+            `Copied SPICE netlist (${result.netCount} nets) to clipboard.`,
+          );
+        } else {
+          new Notice("Clipboard API unavailable.");
+        }
       },
     });
   }

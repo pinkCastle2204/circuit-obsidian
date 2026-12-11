@@ -3,7 +3,6 @@ import { getLabelBBox } from "../geometry/hit-test";
 import { routeOrthogonalWire } from "../geometry/router";
 import { getPartPinsWorld, resolveEndpointWorld } from "../geometry/transform";
 import { isPinRef, type Part } from "../model/types";
-import { routeAllWires } from "../render/junctions";
 import { createSvgEl, drawPartElement } from "../render/symbol-draw";
 import type { CircuitSvgScene } from "../render/svg-renderer";
 import { wirePointsToPathD } from "../render/wire-draw";
@@ -108,7 +107,7 @@ export function renderEditorOverlay(
   const grid = doc.grid;
   const sel = state.selection.value;
   const partsById = new Map<string, Part>(doc.parts.map((p) => [p.id, p]));
-  const routedWires = routeAllWires(doc, partsById, getSymbol);
+  const routedWires = scene.lastRoutedWires;
 
   // 0. Live DRC hints (unconnected pin markers & overlapping parts warning)
   if (state.showDrc.value) {

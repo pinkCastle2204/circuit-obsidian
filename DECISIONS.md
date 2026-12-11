@@ -12,6 +12,15 @@
 - **Derived junctions:** Junctions are never stored in JSON; `render/junctions.ts` computes them from wire endpoints, pins, and T-intersections while leaving perpendicular wire crossings without terminating endpoints unmarked.
 
 ## Rendering & Theme Integration
-- **Shared incremental SVG scene:** `CircuitSvgScene` (`src/render/svg-renderer.ts`) maintains `id -> SVGElement` maps and structural signatures so both static Markdown code blocks and the interactive editor share one renderer.
-- **Zero hard-coded colors:** All inline diagram strokes, text, error cards, and buttons style via `styles.css` using Obsidian CSS variables (`--text-normal`, `--text-muted`, `--interactive-accent`, `--background-*`, `--text-error`).
+- **Shared incremental SVG scene:** `CircuitSvgScene` (`src/render/svg-renderer.ts`) maintains `id -> SVGElement` maps and structural signatures so both static Markdown code blocks and the interactive editor share one renderer. `lastRoutedWires` is reused by `renderEditorOverlay` to avoid double-routing wires on drag frames.
+- **Zero hard-coded colors:** All inline diagram strokes, text, error cards, and buttons style via `styles.css` using Obsidian CSS variables (`--text-normal`, `--text-muted`, `--interactive-accent`, `--background-*`, `--text-error`). Standalone SVG export injects a concrete `<style>` block with `LIGHT_EXPORT_PALETTE`.
 - **Upright internal symbol text:** `SymbolCtx.text` applies local counter-rotation/un-mirroring around the text anchor so `+`, `&`, `≥1`, and pin labels stay readable regardless of symbol orientation.
+
+## Editor Interactions & Write-Back
+- **Pointer Events only:** All canvas gestures (select, marquee, drag, wire draw, palette drag-and-drop, and two-finger pan/pinch-zoom) use unified Pointer Events (`pointerdown/move/up/cancel`, `setPointerCapture`).
+- **World mirror algebra:** Flipping a selection horizontally transforms each part via `rot' = (360 - rot) % 360` and `flip' = !flip`, which preserves exact world reflection across all 4 rotations (`0`, `90`, `180`, `270`).
+- **Safe write-back:** `writeCircuitBlockBack` prefers the open `MarkdownView` editor (`editor.replaceRange`) and falls back to `app.vault.process`, relocating shifted blocks by index and aborting if external edits conflict with `originalSource`.
+
+## SPICE Netlist Generation
+- **Union-Find connectivity:** `generateSpiceNetlist` builds nets across pin coordinates, routed wire segments, and T-junction intersections, assigning node `0` to `ground`/`gnd_rail` and semantic names to `vcc`/port/net-label nodes.
+- **Prefix deduplication:** Templates like `R{ref}` emit `R1` (not `RR1`) when `part.ref` already starts with the component prefix letter.
