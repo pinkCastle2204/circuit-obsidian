@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { getDocBBox, getPartBBox } from "../src/geometry/bbox";
 import {
+  hitTestLabel,
+  hitTestPart,
+  hitTestPin,
+  hitTestWire,
+  partsInRect,
+} from "../src/geometry/hit-test";
+import {
   routeOrthogonalWire,
   simplifyOrthogonalPath,
 } from "../src/geometry/router";
@@ -161,5 +168,45 @@ describe("geometry/bbox & path scaling", () => {
       expect(Number.isInteger(pin.x)).toBe(true);
       expect(Number.isInteger(pin.y)).toBe(true);
     }
+  });
+});
+
+describe("geometry/hit-test", () => {
+  it("hits parts, pins, wires, labels, and marquee rects accurately", () => {
+    const doc: CircuitDoc = {
+      v: 1,
+      grid: 20,
+      parts: [
+        { id: "r1", type: "resistor", x: 4, y: 2, rot: 0 },
+        { id: "c1", type: "capacitor", x: 10, y: 2, rot: 0 },
+      ],
+      wires: [
+        {
+          id: "w1",
+          from: { part: "r1", pin: "2" },
+          to: { part: "c1", pin: "1" },
+        },
+      ],
+      labels: [{ id: "t1", x: 4, y: 6, text: "VCC" }],
+    };
+    const partsById = new Map(doc.parts.map((p) => [p.id, p]));
+    const routed = routeAllWires(doc, partsById, getSymbol);
+
+    expect(hitTestPart({ x: 4, y: 2 }, doc, getSymbol)?.id).toBe("r1");
+    expect(hitTestPart({ x: 20, y: 20 }, doc, getSymbol)).toBeNull();
+
+    const pinHit = hitTestPin({ x: 6.1, y: 2.1 }, doc, getSymbol);
+    expect(pinHit?.part.id).toBe("r1");
+    expect(pinHit?.pin.id).toBe("2");
+
+    const wireHit = hitTestWire({ x: 7.5, y: 2.1 }, routed);
+    expect(wireHit?.wire.id).toBe("w1");
+
+    expect(hitTestLabel({ x: 4, y: 6 }, doc)?.id).toBe("t1");
+    expect(
+      partsInRect({ minX: 0, minY: 0, maxX: 6, maxY: 4 }, doc, getSymbol).map(
+        (p) => p.id,
+      ),
+    ).toEqual(["r1"]);
   });
 });

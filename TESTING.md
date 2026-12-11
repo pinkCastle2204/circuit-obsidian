@@ -50,3 +50,18 @@
    - Break a comma or set `"rot": 45` inside a ```` ```circuit ```` block.
    - Confirm a clear inline error card appears showing the error message and line/column, without blanking the note.
    - Click **Open JSON / Fix** and verify the cursor jumps to the broken block line in the editor.
+
+---
+
+## Milestone 2: Editor Core
+1. **Create from scratch & round-trip:**
+   - Run `Circuit Sketch: Insert new circuit` in a note containing surrounding prose, callouts, and frontmatter.
+   - In the editor modal, search the palette (`resistor`, `capacitor`, `battery`, `led`) and place several parts (both by click-to-place and drag-from-palette).
+   - Pan with `Space+drag` or middle mouse; zoom with wheel, `Ctrl+1` (100%), and `Ctrl+0` (Fit).
+   - Select parts, drag to move (grid-snapped), press `R` to rotate, `F` to flip, `Arrow` keys to nudge, double-click to edit ref/value inline, and edit properties in the right panel.
+   - Test `Ctrl+Z` (undo) and `Ctrl+Shift+Z` (redo) across drags, rotations, deletes, and property edits.
+   - Click **Save**. Close and reopen the note; verify the diagram looks identical and all surrounding note content is byte-for-byte untouched.
+2. **Cancel safety:**
+   - Reopen the diagram, move/delete parts, click **Cancel**. Verify the note's JSON block is completely unchanged.
+3. **Mobile layout:**
+   - Test in Obsidian mobile or narrow viewport (<= 768px): confirm full-screen modal, collapsible bottom-sheet palette and properties, touch targets >= 44px, and two-finger pan/pinch-zoom.

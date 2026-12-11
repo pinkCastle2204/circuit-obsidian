@@ -9,15 +9,13 @@ import { strings } from "../i18n/en";
 import { parseCircuitJson, type ParseError } from "../model/validate";
 import { renderCircuitSvg } from "../render/svg-renderer";
 import type { RenderStyleOptions } from "../render/theme";
+import type { CircuitDoc } from "../model/types";
+import { captureBlockWriteTarget, type BlockWriteTarget } from "./writeback";
 
 export interface CodeblockHandlerDeps {
   app: App;
-  getStyleOptions: () => Partial<RenderStyleOptions>;
-  onEditBlock?: (
-    source: string,
-    el: HTMLElement,
-    ctx: MarkdownPostProcessorContext,
-  ) => void;
+  getStyleOptions: () => RenderStyleOptions;
+  onEditBlock: (doc: CircuitDoc, target: BlockWriteTarget) => void;
 }
 
 function jumpToBlockLine(
@@ -32,7 +30,6 @@ function jumpToBlockLine(
     new Notice(strings.codeblock.fixHint);
     return;
   }
-  // lineStart points to opening ```circuit fence; JSON body starts on lineStart + 1
   const targetLine =
     section.lineStart + (errorLineOffset ? Math.max(1, errorLineOffset) : 1);
   const clampedLine = Math.min(targetLine, Math.max(0, section.lineEnd - 1));
@@ -107,11 +104,8 @@ export function createCircuitCodeblockProcessor(deps: CodeblockHandlerDeps) {
     editBtn.addEventListener("click", (evt) => {
       evt.preventDefault();
       evt.stopPropagation();
-      if (deps.onEditBlock) {
-        deps.onEditBlock(source, el, ctx);
-      } else {
-        jumpToBlockLine(deps.app, el, ctx);
-      }
+      const target = captureBlockWriteTarget(deps.app, source, el, ctx);
+      deps.onEditBlock(parsed.doc, target);
     });
   };
 }
