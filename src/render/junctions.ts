@@ -1,6 +1,13 @@
+import { getPartBBox, type BBox } from "../geometry/bbox";
 import { routeOrthogonalWire } from "../geometry/router";
 import { getPartPinsWorld, resolveEndpointWorld } from "../geometry/transform";
-import type { CircuitDoc, Part, Point, Wire } from "../model/types";
+import {
+  isPinRef,
+  type CircuitDoc,
+  type Part,
+  type Point,
+  type Wire,
+} from "../model/types";
 import type { SymbolDef } from "../symbols/registry";
 
 export interface RoutedWire {
@@ -25,13 +32,25 @@ export function routeAllWires(
   getDef: (type: string) => SymbolDef | undefined,
 ): RoutedWire[] {
   const result: RoutedWire[] = [];
+  const bboxById = new Map<string, BBox>();
+  for (const part of doc.parts) {
+    bboxById.set(part.id, getPartBBox(part, getDef(part.type)));
+  }
+
   for (const wire of doc.wires) {
     const from = resolveEndpointWorld(wire.from, partsById, getDef);
     const to = resolveEndpointWorld(wire.to, partsById, getDef);
     if (!from || !to) continue;
+    const fromBBox = isPinRef(wire.from)
+      ? bboxById.get(wire.from.part)
+      : undefined;
+    const toBBox = isPinRef(wire.to) ? bboxById.get(wire.to.part) : undefined;
+
     const points = routeOrthogonalWire(from.point, to.point, {
       fromDir: from.dir,
       toDir: to.dir,
+      fromBBox,
+      toBBox,
       via: wire.via,
     });
     result.push({ wire, points });

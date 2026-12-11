@@ -91,6 +91,7 @@ export class CircuitEditorController {
       void this.state.ghostPos.value;
       void this.state.wireDraft.value;
       void this.state.hoverPin.value;
+      void this.state.hoverWirePt.value;
       void this.state.marqueeRect.value;
       void this.state.showDrc.value;
 

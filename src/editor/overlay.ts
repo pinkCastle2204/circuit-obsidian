@@ -1,13 +1,14 @@
-import { getLabelBBox } from "../geometry/hit-test";
 import { getPartBBox } from "../geometry/bbox";
+import { getLabelBBox } from "../geometry/hit-test";
 import { routeOrthogonalWire } from "../geometry/router";
 import { getPartPinsWorld, resolveEndpointWorld } from "../geometry/transform";
-import type { Part } from "../model/types";
+import { isPinRef, type Part } from "../model/types";
 import { routeAllWires } from "../render/junctions";
 import { createSvgEl, drawPartElement } from "../render/symbol-draw";
 import type { CircuitSvgScene } from "../render/svg-renderer";
 import { wirePointsToPathD } from "../render/wire-draw";
 import { getSymbol } from "../symbols";
+import { computeDrcReport } from "./drc";
 import type { EditorState } from "./state";
 
 const GRID_PATTERN_ID = "cs-editor-grid-pattern";
@@ -81,7 +82,6 @@ export function updateEditorGridLayer(
   bgRect.setAttribute("width", String(Math.max(100, w)));
   bgRect.setAttribute("height", String(Math.max(100, h)));
 
-  // Origin crosshair marker
   let originGroup = scene.gridLayer.querySelector(
     "g.cs-origin",
   ) as SVGGElement | null;
@@ -108,11 +108,41 @@ export function renderEditorOverlay(
   const grid = doc.grid;
   const sel = state.selection.value;
   const partsById = new Map<string, Part>(doc.parts.map((p) => [p.id, p]));
+  const routedWires = routeAllWires(doc, partsById, getSymbol);
 
-  // 1. Selected wires highlight
+  // 0. Live DRC hints (unconnected pin markers & overlapping parts warning)
+  if (state.showDrc.value) {
+    const drc = computeDrcReport(doc, routedWires, getSymbol);
+    for (const { pin } of drc.unconnectedPins) {
+      overlay.appendChild(
+        createSvgEl("circle", {
+          class: "cs-drc-pin",
+          cx: pin.x * grid,
+          cy: pin.y * grid,
+          r: Math.max(3, grid * 0.17),
+        }),
+      );
+    }
+    for (const partId of drc.overlappingPartIds) {
+      const part = partsById.get(partId);
+      if (!part) continue;
+      const box = getPartBBox(part, getSymbol(part.type));
+      overlay.appendChild(
+        createSvgEl("rect", {
+          class: "cs-drc-overlap",
+          x: (box.minX - 0.1) * grid,
+          y: (box.minY - 0.1) * grid,
+          width: (box.maxX - box.minX + 0.2) * grid,
+          height: (box.maxY - box.minY + 0.2) * grid,
+          rx: 4,
+        }),
+      );
+    }
+  }
+
+  // 1. Selected wires highlight + via handles
   if (sel.wires.size > 0) {
-    const routed = routeAllWires(doc, partsById, getSymbol);
-    for (const rw of routed) {
+    for (const rw of routedWires) {
       if (!sel.wires.has(rw.wire.id)) continue;
       const highlight = createSvgEl("path", {
         class: "cs-wire-selected",
@@ -120,6 +150,21 @@ export function renderEditorOverlay(
         fill: "none",
       });
       overlay.appendChild(highlight);
+
+      if (sel.wires.size === 1 && rw.wire.via) {
+        for (const v of rw.wire.via) {
+          overlay.appendChild(
+            createSvgEl("rect", {
+              class: "cs-via-handle",
+              x: v.x * grid - 4,
+              y: v.y * grid - 4,
+              width: 8,
+              height: 8,
+              rx: 1,
+            }),
+          );
+        }
+      }
     }
   }
 
@@ -129,42 +174,57 @@ export function renderEditorOverlay(
     const def = getSymbol(part.type);
     const box = getPartBBox(part, def);
     const pad = 0.25;
-    const rect = createSvgEl("rect", {
-      class: "cs-selection-box",
-      x: (box.minX - pad) * grid,
-      y: (box.minY - pad) * grid,
-      width: (box.maxX - box.minX + pad * 2) * grid,
-      height: (box.maxY - box.minY + pad * 2) * grid,
-      rx: 4,
-    });
-    overlay.appendChild(rect);
+    overlay.appendChild(
+      createSvgEl("rect", {
+        class: "cs-selection-box",
+        x: (box.minX - pad) * grid,
+        y: (box.minY - pad) * grid,
+        width: (box.maxX - box.minX + pad * 2) * grid,
+        height: (box.maxY - box.minY + pad * 2) * grid,
+        rx: 4,
+      }),
+    );
   }
 
   // 3. Selected labels bounding boxes
   for (const label of doc.labels ?? []) {
     if (!sel.labels.has(label.id)) continue;
     const box = getLabelBBox(label);
-    const rect = createSvgEl("rect", {
-      class: "cs-selection-box",
-      x: (box.minX - 0.15) * grid,
-      y: (box.minY - 0.15) * grid,
-      width: (box.maxX - box.minX + 0.3) * grid,
-      height: (box.maxY - box.minY + 0.3) * grid,
-      rx: 4,
-    });
-    overlay.appendChild(rect);
+    overlay.appendChild(
+      createSvgEl("rect", {
+        class: "cs-selection-box",
+        x: (box.minX - 0.15) * grid,
+        y: (box.minY - 0.15) * grid,
+        width: (box.maxX - box.minX + 0.3) * grid,
+        height: (box.maxY - box.minY + 0.3) * grid,
+        rx: 4,
+      }),
+    );
   }
 
-  // 4. Pin highlight (hovering near a pin in select or wire mode)
+  // 4. Pin highlight & wire-tap snap highlight
   const hoverPin = state.hoverPin.value;
   if (hoverPin) {
-    const ring = createSvgEl("circle", {
-      class: "cs-pin-highlight",
-      cx: hoverPin.x * grid,
-      cy: hoverPin.y * grid,
-      r: Math.max(5, grid * 0.3),
-    });
-    overlay.appendChild(ring);
+    overlay.appendChild(
+      createSvgEl("circle", {
+        class: "cs-pin-highlight",
+        cx: hoverPin.x * grid,
+        cy: hoverPin.y * grid,
+        r: Math.max(6, grid * 0.32),
+      }),
+    );
+  }
+
+  const hoverWirePt = state.hoverWirePt.value;
+  if (hoverWirePt) {
+    overlay.appendChild(
+      createSvgEl("circle", {
+        class: "cs-wire-snap",
+        cx: hoverWirePt.x * grid,
+        cy: hoverWirePt.y * grid,
+        r: Math.max(4, grid * 0.22),
+      }),
+    );
   }
 
   // 5. Ghost placement preview
@@ -203,29 +263,57 @@ export function renderEditorOverlay(
   if (draft && draft.previewEnd) {
     const fromResolved = resolveEndpointWorld(draft.from, partsById, getSymbol);
     if (fromResolved) {
+      const fromPart = isPinRef(draft.from)
+        ? partsById.get(draft.from.part)
+        : undefined;
+      const fromBBox = fromPart
+        ? getPartBBox(fromPart, getSymbol(fromPart.type))
+        : undefined;
+      const toPart = draft.hoverPin
+        ? partsById.get(draft.hoverPin.partId)
+        : undefined;
+      const toBBox = toPart
+        ? getPartBBox(toPart, getSymbol(toPart.type))
+        : undefined;
+
       const pts = routeOrthogonalWire(fromResolved.point, draft.previewEnd, {
         fromDir: fromResolved.dir,
+        fromBBox,
+        toBBox,
         via: draft.via,
       });
-      const draftPath = createSvgEl("path", {
-        class: "cs-wire-draft",
-        d: wirePointsToPathD(pts, grid),
-        fill: "none",
-      });
-      overlay.appendChild(draftPath);
+      overlay.appendChild(
+        createSvgEl("path", {
+          class: "cs-wire-draft",
+          d: wirePointsToPathD(pts, grid),
+          fill: "none",
+        }),
+      );
+
+      for (const v of draft.via) {
+        overlay.appendChild(
+          createSvgEl("circle", {
+            class: "cs-via-handle",
+            cx: v.x * grid,
+            cy: v.y * grid,
+            r: 3.5,
+          }),
+        );
+      }
     }
   }
 
   // 7. Marquee selection box
   const marquee = state.marqueeRect.value;
   if (marquee) {
-    const rect = createSvgEl("rect", {
-      class: "cs-marquee-rect",
-      x: marquee.minX * grid,
-      y: marquee.minY * grid,
-      width: Math.max(0.01, marquee.maxX - marquee.minX) * grid,
-      height: Math.max(0.01, marquee.maxY - marquee.minY) * grid,
-    });
-    overlay.appendChild(rect);
+    overlay.appendChild(
+      createSvgEl("rect", {
+        class: "cs-marquee-rect",
+        x: marquee.minX * grid,
+        y: marquee.minY * grid,
+        width: Math.max(0.01, marquee.maxX - marquee.minX) * grid,
+        height: Math.max(0.01, marquee.maxY - marquee.minY) * grid,
+      }),
+    );
   }
 }

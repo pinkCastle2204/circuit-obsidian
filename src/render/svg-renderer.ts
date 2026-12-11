@@ -11,6 +11,7 @@ import {
 import { drawLabelElement } from "./text";
 import { DEFAULT_RENDER_STYLE, SVG_NS, type RenderStyleOptions } from "./theme";
 import {
+  computeWireCrossings,
   drawJunctionElement,
   drawWireElement,
   wirePointsToPathD,
@@ -56,8 +57,21 @@ function partTransformSignature(part: Part, grid: number): string {
   return `${grid}|${part.x}|${part.y}|${part.rot}|${part.flip ? 1 : 0}`;
 }
 
-function routedWireSignature(routed: RoutedWire, grid: number): string {
-  return `${grid}|${routed.points.map((p) => `${p.x},${p.y}`).join(";")}`;
+function routedWireSignature(
+  routed: RoutedWire,
+  grid: number,
+  crossings?: ReadonlyMap<string, number[]>,
+): string {
+  const ptsSig = routed.points.map((p) => `${p.x},${p.y}`).join(";");
+  if (!crossings) return `${grid}|${ptsSig}`;
+  const hops: string[] = [];
+  for (let i = 0; i < routed.points.length - 1; i++) {
+    const xs = crossings.get(`${routed.wire.id}:${i}`);
+    if (xs && xs.length > 0) {
+      hops.push(`${i}:${[...xs].sort((a, b) => a - b).join(",")}`);
+    }
+  }
+  return `${grid}|${ptsSig}|${hops.join(";")}`;
 }
 
 function labelSignature(label: TextLabel, grid: number): string {
@@ -180,25 +194,34 @@ export class CircuitSvgScene {
       }
     }
 
-    // 2. Route & update wires incrementally
+    // 2. Route & compute junctions/crossings
     const routedWires = routeAllWires(doc, partsById, lookupSymbol);
+    const junctions = computeJunctions(doc, routedWires, lookupSymbol);
+    const crossings =
+      style.wireCrossingStyle === "hop"
+        ? computeWireCrossings(routedWires, junctions)
+        : undefined;
+
     const activeWireIds = new Set<string>();
     for (const routed of routedWires) {
       const id = routed.wire.id;
       activeWireIds.add(id);
-      const sig = routedWireSignature(routed, grid);
+      const sig = routedWireSignature(routed, grid, crossings);
       const cached = this.wireMap.get(id);
       if (!cached) {
-        const el = drawWireElement(routed, grid);
+        const el = drawWireElement(routed, grid, crossings);
         this.wiresLayer.appendChild(el);
         this.wireMap.set(id, { el, sig });
       } else if (cached.sig !== sig) {
         const pathEl = cached.el.querySelector("path");
         if (pathEl) {
-          pathEl.setAttribute("d", wirePointsToPathD(routed.points, grid));
+          pathEl.setAttribute(
+            "d",
+            wirePointsToPathD(routed.points, grid, crossings, id),
+          );
           cached.sig = sig;
         } else {
-          const el = drawWireElement(routed, grid);
+          const el = drawWireElement(routed, grid, crossings);
           this.wiresLayer.replaceChild(el, cached.el);
           this.wireMap.set(id, { el, sig });
         }
@@ -212,7 +235,6 @@ export class CircuitSvgScene {
     }
 
     // 3. Update derived junctions incrementally
-    const junctions = computeJunctions(doc, routedWires, lookupSymbol);
     const activeJunctionKeys = new Set<string>();
     for (const pt of junctions) {
       const key = `${pt.x},${pt.y}`;

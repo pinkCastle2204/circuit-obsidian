@@ -1,16 +1,17 @@
 import {
   hitTestLabel,
   hitTestPart,
+  hitTestPin,
   hitTestWire,
   labelsInRect,
   partsInRect,
   wiresInRect,
 } from "../../geometry/hit-test";
 import { snapPoint } from "../../geometry/transform";
-import type { Point } from "../../model/types";
+import type { Point, Wire } from "../../model/types";
 import { routeAllWires } from "../../render/junctions";
 import { getSymbol } from "../../symbols";
-import { MoveSelectionCommand } from "../history";
+import { MoveSelectionCommand, UpdateWireCommand } from "../history";
 import {
   applyEditorCommand,
   emptySelection,
@@ -21,13 +22,14 @@ import {
 import type { EditorToolHandler, ToolPointerEvent } from "./types";
 
 interface DragSession {
-  mode: "move" | "marquee";
+  mode: "move" | "marquee" | "via";
   startWorld: Point;
   startSnapped: Point;
   appliedDx: number;
   appliedDy: number;
   dragId: string;
   baseSelection: SelectionState;
+  viaTarget?: { wire: Wire; viaIndex: number };
 }
 
 let dragSession: DragSession | null = null;
@@ -49,12 +51,36 @@ export const selectToolHandler: EditorToolHandler = {
     const partsById = new Map(doc.parts.map((p) => [p.id, p]));
     const routed = routeAllWires(doc, partsById, getSymbol);
 
+    const curSel = state.selection.value;
+
+    // Check if grabbing a via handle on a single selected wire
+    if (curSel.wires.size === 1) {
+      const selWireId = Array.from(curSel.wires)[0];
+      const selWire = doc.wires.find((w) => w.id === selWireId);
+      if (selWire?.via) {
+        const viaIdx = selWire.via.findIndex(
+          (v) => Math.hypot(evt.worldPt.x - v.x, evt.worldPt.y - v.y) <= 0.45,
+        );
+        if (viaIdx !== -1) {
+          dragSession = {
+            mode: "via",
+            startWorld: evt.worldPt,
+            startSnapped: evt.snappedPt,
+            appliedDx: 0,
+            appliedDy: 0,
+            dragId: `via_${++dragSeq}`,
+            baseSelection: curSel,
+            viaTarget: { wire: selWire, viaIndex: viaIdx },
+          };
+          return;
+        }
+      }
+    }
+
     const hitPart = hitTestPart(evt.worldPt, doc, getSymbol);
     const hitLabel = hitPart ? null : hitTestLabel(evt.worldPt, doc);
     const hitWire =
       hitPart || hitLabel ? null : hitTestWire(evt.worldPt, routed);
-
-    const curSel = state.selection.value;
 
     if (hitPart || hitLabel || hitWire) {
       let nextSel = cloneSelection(curSel);
@@ -126,7 +152,39 @@ export const selectToolHandler: EditorToolHandler = {
   },
 
   onPointerMove(state: EditorState, evt: ToolPointerEvent) {
-    if (!dragSession) return;
+    if (!dragSession) {
+      const pinHit = hitTestPin(evt.worldPt, state.doc.value, getSymbol, 0.55);
+      state.hoverPin.value = pinHit
+        ? {
+            partId: pinHit.part.id,
+            pinId: pinHit.pin.id,
+            x: pinHit.pin.x,
+            y: pinHit.pin.y,
+          }
+        : null;
+      return;
+    }
+
+    if (dragSession.mode === "via" && dragSession.viaTarget) {
+      const { wire, viaIndex } = dragSession.viaTarget;
+      const latest = state.doc.value.wires.find((w) => w.id === wire.id);
+      if (!latest?.via) return;
+      const targetPt = evt.snappedPt;
+      const curPt = latest.via[viaIndex];
+      if (curPt && curPt.x === targetPt.x && curPt.y === targetPt.y) return;
+      const nextVia = latest.via.map((v, i) =>
+        i === viaIndex ? { x: targetPt.x, y: targetPt.y } : v,
+      );
+      applyEditorCommand(
+        state,
+        new UpdateWireCommand(
+          latest,
+          { ...latest, via: nextVia },
+          dragSession.dragId,
+        ),
+      );
+      return;
+    }
 
     if (dragSession.mode === "move") {
       const targetPt = state.snapEnabled.value

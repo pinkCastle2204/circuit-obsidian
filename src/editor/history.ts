@@ -440,10 +440,15 @@ export class AddWireCommand implements EditorCommand {
 
 export class UpdateWireCommand implements EditorCommand {
   readonly label = "Update wire";
+  readonly mergeKey?: string;
+
   constructor(
     private readonly before: Wire,
     private readonly after: Wire,
-  ) {}
+    mergeKey?: string,
+  ) {
+    this.mergeKey = mergeKey;
+  }
 
   execute(doc: CircuitDoc): CircuitDoc {
     return {
@@ -461,6 +466,17 @@ export class UpdateWireCommand implements EditorCommand {
         w.id === this.before.id ? { ...this.before } : w,
       ),
     };
+  }
+
+  merge(next: EditorCommand): EditorCommand | null {
+    if (
+      next instanceof UpdateWireCommand &&
+      this.mergeKey &&
+      next.mergeKey === this.mergeKey
+    ) {
+      return new UpdateWireCommand(this.before, next.after, this.mergeKey);
+    }
+    return null;
   }
 }
 

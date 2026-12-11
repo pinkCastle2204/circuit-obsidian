@@ -65,3 +65,17 @@
    - Reopen the diagram, move/delete parts, click **Cancel**. Verify the note's JSON block is completely unchanged.
 3. **Mobile layout:**
    - Test in Obsidian mobile or narrow viewport (<= 768px): confirm full-screen modal, collapsible bottom-sheet palette and properties, touch targets >= 44px, and two-finger pan/pinch-zoom.
+
+---
+
+## Milestone 3: Wiring
+1. **LED + resistor + battery loop (mouse only):**
+   - Place `battery`, `resistor`, `led`, and `ground` (rotate resistor/LED as desired).
+   - Switch to **Wire (`W`)**: hover pins and confirm accent snap ring highlights.
+   - Draw wires by **drag-and-release** between `battery (+)` and `resistor (1)`, and by **click-click** (with an intermediate bend click) from `resistor (2)` to `led (A)` and `led (K)` to `ground`.
+   - Tap from `battery (-)` onto the existing ground wire: verify a junction snap ring appears and saving/rendering shows a filled junction dot.
+2. **2-gate logic circuit & auto re-route:**
+   - Place `and`, `or`, `not`, wire `and (Y)` to `or (A)` and `not (Y)` to `or (B)`.
+   - Switch to **Select (`V`)** and drag the `or` gate around: confirm connected wires stay attached to pins and re-route cleanly around component bounding boxes without cutting through symbol bodies.
+3. **DRC hints:**
+   - Verify unconnected pins show subtle hollow circles and overlapping parts show a red dashed warning outline; toggle **DRC** button in toolbar off and on.

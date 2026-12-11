@@ -20,6 +20,11 @@ import {
 } from "../src/geometry/transform";
 import type { CircuitDoc, Part, Rotation } from "../src/model/types";
 import { computeJunctions, routeAllWires } from "../src/render/junctions";
+import { computeDrcReport } from "../src/editor/drc";
+import {
+  computeWireCrossings,
+  wirePointsToPathD,
+} from "../src/render/wire-draw";
 import { scaleSvgPath } from "../src/render/symbol-draw";
 import { getSymbol, initSymbols } from "../src/symbols";
 
@@ -208,5 +213,117 @@ describe("geometry/hit-test", () => {
         (p) => p.id,
       ),
     ).toEqual(["r1"]);
+  });
+});
+
+describe("geometry/router v1 & DRC (M3)", () => {
+  it("routes around part bounding box and prefers pin exit direction", () => {
+    // Resistor centered at (4, 4), bbox x:[2..6], y:[3..5], pin 1 at (2,4) dir 'l', pin 2 at (6,4) dir 'r'
+    const bbox = { minX: 2, minY: 3, maxX: 6, maxY: 5 };
+    const pts = routeOrthogonalWire(
+      { x: 2, y: 4 },
+      { x: 6, y: 4 },
+      { fromDir: "l", toDir: "r", fromBBox: bbox, toBBox: bbox },
+    );
+
+    // Must not cut straight across the resistor body [(2,4)->(6,4)]
+    expect(pts.length).toBeGreaterThan(2);
+    // First step leaves left along fromDir 'l'
+    expect(pts[1]!.x).toBeLessThan(pts[0]!.x);
+    // Last step enters from right along toDir 'r'
+    expect(pts[pts.length - 2]!.x).toBeGreaterThan(pts[pts.length - 1]!.x);
+    // Every segment strictly orthogonal
+    for (let i = 0; i < pts.length - 1; i++) {
+      const a = pts[i]!;
+      const b = pts[i + 1]!;
+      expect(a.x === b.x || a.y === b.y).toBe(true);
+    }
+  });
+
+  it("re-routes wires automatically when a connected part moves", () => {
+    const doc: CircuitDoc = {
+      v: 1,
+      grid: 20,
+      parts: [
+        { id: "r1", type: "resistor", x: 2, y: 2, rot: 0 },
+        { id: "d1", type: "led", x: 8, y: 2, rot: 0 },
+      ],
+      wires: [
+        {
+          id: "w1",
+          from: { part: "r1", pin: "2" },
+          to: { part: "d1", pin: "1" },
+        },
+      ],
+    };
+    const rBefore = routeAllWires(
+      doc,
+      new Map(doc.parts.map((p) => [p.id, p])),
+      getSymbol,
+    );
+    expect(rBefore[0]!.points).toEqual([
+      { x: 4, y: 2 },
+      { x: 7, y: 2 },
+    ]);
+
+    // Move LED down by 3 grid units
+    const moved: CircuitDoc = {
+      ...doc,
+      parts: [doc.parts[0]!, { ...doc.parts[1]!, y: 5 }],
+    };
+    const rAfter = routeAllWires(
+      moved,
+      new Map(moved.parts.map((p) => [p.id, p])),
+      getSymbol,
+    );
+    expect(rAfter[0]!.points[0]).toEqual({ x: 4, y: 2 });
+    expect(rAfter[0]!.points[rAfter[0]!.points.length - 1]).toEqual({
+      x: 7,
+      y: 5,
+    });
+    expect(rAfter[0]!.points.length).toBeGreaterThanOrEqual(3);
+  });
+
+  it("computes crossing hops excluding junctions", () => {
+    const doc: CircuitDoc = {
+      v: 1,
+      grid: 20,
+      parts: [],
+      wires: [
+        { id: "w_h", from: { x: 0, y: 4 }, to: { x: 8, y: 4 } },
+        { id: "w_v_cross", from: { x: 4, y: 0 }, to: { x: 4, y: 8 } },
+        { id: "w_v_junc", from: { x: 6, y: 4 }, to: { x: 6, y: 8 } },
+      ],
+    };
+    const routed = routeAllWires(doc, new Map(), getSymbol);
+    const junctions = computeJunctions(doc, routed, getSymbol);
+    const crossings = computeWireCrossings(routed, junctions);
+
+    expect(crossings.get("w_h:0")).toEqual([4]);
+    const pathD = wirePointsToPathD(routed[0]!.points, 20, crossings, "w_h");
+    expect(pathD).toContain(" A ");
+  });
+
+  it("reports unconnected pins and overlapping parts via live DRC", () => {
+    const doc: CircuitDoc = {
+      v: 1,
+      grid: 20,
+      parts: [
+        { id: "r1", type: "resistor", x: 4, y: 4, rot: 0 },
+        { id: "c1", type: "capacitor", x: 4, y: 4, rot: 0 },
+      ],
+      wires: [{ id: "w1", from: { part: "r1", pin: "1" }, to: { x: 0, y: 4 } }],
+    };
+    const routed = routeAllWires(
+      doc,
+      new Map(doc.parts.map((p) => [p.id, p])),
+      getSymbol,
+    );
+    const report = computeDrcReport(doc, routed, getSymbol);
+
+    expect(report.overlappingPartIds.has("r1")).toBe(true);
+    expect(report.overlappingPartIds.has("c1")).toBe(true);
+    // r1.pin1 is connected; r1.pin2, c1.pin1, c1.pin2 remain unconnected
+    expect(report.unconnectedPins).toHaveLength(3);
   });
 });

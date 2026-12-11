@@ -29,6 +29,7 @@ export interface WireDraftState {
   via: Point[];
   previewEnd: Point | null;
   hoverPin: { partId: string; pinId: string; x: number; y: number } | null;
+  hoverWirePt: Point | null;
 }
 
 export interface EditorState {
@@ -61,6 +62,7 @@ export interface EditorState {
     x: number;
     y: number;
   } | null>;
+  hoverWirePt: Signal<Point | null>;
   dirty: Signal<boolean>;
   canUndo: Signal<boolean>;
   canRedo: Signal<boolean>;
@@ -112,6 +114,7 @@ export function createEditorState(
     ghostPos: signal<Point | null>(null),
     wireDraft: signal<WireDraftState | null>(null),
     hoverPin: signal(null),
+    hoverWirePt: signal<Point | null>(null),
     dirty: signal<boolean>(false),
     canUndo: signal<boolean>(false),
     canRedo: signal<boolean>(false),

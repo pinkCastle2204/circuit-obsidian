@@ -179,6 +179,18 @@ export function Toolbar({
         </button>
         <button
           type="button"
+          class={`cs-tool-btn ${state.showDrc.value ? "is-active" : ""}`}
+          aria-label="Toggle DRC hints"
+          aria-pressed={state.showDrc.value}
+          title="Toggle unconnected pin and overlap markers"
+          onClick={() => {
+            state.showDrc.value = !state.showDrc.value;
+          }}
+        >
+          DRC
+        </button>
+        <button
+          type="button"
           class="cs-tool-btn"
           aria-label="Zoom out"
           onClick={() =>
