@@ -1,5 +1,6 @@
 import { useRef } from "preact/hooks";
 import type { EditorState } from "../state";
+import { HelpOverlay } from "./HelpOverlay";
 import { InlineEditPopover } from "./InlineEditPopover";
 import { Palette } from "./Palette";
 import { Properties } from "./Properties";
@@ -51,6 +52,7 @@ export function EditorApp({
       </div>
       <StatusBar state={state} />
       <InlineEditPopover state={state} />
+      <HelpOverlay state={state} />
     </div>
   );
 }

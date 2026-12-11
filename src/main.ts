@@ -2,27 +2,45 @@ import {
   Notice,
   Plugin,
   type Editor,
-  type MarkdownView,
   type MarkdownFileInfo,
+  type MarkdownView,
 } from "obsidian";
 import { strings } from "./i18n/en";
 import { serializeCircuitDoc } from "./model/serialize";
-import {
-  createEmptyDoc,
-  DEFAULT_GRID_SIZE,
-  type CircuitDoc,
-} from "./model/types";
+import { createEmptyDoc, type CircuitDoc } from "./model/types";
 import { parseCircuitJson } from "./model/validate";
 import { createCircuitCodeblockProcessor } from "./obsidian/codeblock";
 import { CircuitEditorModal } from "./obsidian/editor-modal";
 import { findCircuitBlockAtLine } from "./obsidian/markdown-blocks";
 import type { BlockWriteTarget } from "./obsidian/writeback";
-import { DEFAULT_RENDER_STYLE, type RenderStyleOptions } from "./render/theme";
+import type { RenderStyleOptions } from "./render/theme";
+import {
+  CircuitSketchSettingTab,
+  DEFAULT_SETTINGS,
+  type CircuitSketchSettings,
+} from "./settings";
 import { initSymbols } from "./symbols";
 
 export default class CircuitSketchPlugin extends Plugin {
-  private getStyleOptions(): RenderStyleOptions {
-    return { ...DEFAULT_RENDER_STYLE };
+  settings: CircuitSketchSettings = { ...DEFAULT_SETTINGS };
+
+  async loadSettings(): Promise<void> {
+    const loaded =
+      (await this.loadData()) as Partial<CircuitSketchSettings> | null;
+    this.settings = { ...DEFAULT_SETTINGS, ...(loaded ?? {}) };
+  }
+
+  async saveSettings(): Promise<void> {
+    await this.saveData(this.settings);
+  }
+
+  getStyleOptions(): RenderStyleOptions {
+    return {
+      gateStandard: this.settings.gateStandard,
+      resistorStyle: this.settings.resistorStyle,
+      wireCrossingStyle: this.settings.wireCrossingStyle,
+      showUnconnectedPins: this.settings.showUnconnectedPins,
+    };
   }
 
   private openEditorModal(doc: CircuitDoc, target: BlockWriteTarget): void {
@@ -30,14 +48,17 @@ export default class CircuitSketchPlugin extends Plugin {
       app: this.app,
       initialDoc: doc,
       writeTarget: target,
-      snapEnabled: true,
-      showDrc: true,
+      snapEnabled: this.settings.snapToGrid,
+      showDrc: this.settings.showLiveDrcInEditor,
       styleOptions: this.getStyleOptions(),
     }).open();
   }
 
   override async onload(): Promise<void> {
     initSymbols();
+    await this.loadSettings();
+
+    this.addSettingTab(new CircuitSketchSettingTab(this.app, this));
 
     this.registerMarkdownCodeBlockProcessor(
       "circuit",
@@ -55,7 +76,7 @@ export default class CircuitSketchPlugin extends Plugin {
         editor: Editor,
         ctx: MarkdownView | MarkdownFileInfo,
       ) => {
-        const emptyDoc = createEmptyDoc(DEFAULT_GRID_SIZE);
+        const emptyDoc = createEmptyDoc(this.settings.defaultGridSize);
         const emptyJson = serializeCircuitDoc(emptyDoc);
         const cursor = editor.getCursor();
         const block = `\`\`\`circuit\n${emptyJson}\n\`\`\`\n`;

@@ -1,3 +1,4 @@
+import { computeDrcReport } from "../editor/drc";
 import { getDocBBox } from "../geometry/bbox";
 import { strings } from "../i18n/en";
 import type { CircuitDoc, Part, Point, TextLabel } from "../model/types";
@@ -278,6 +279,22 @@ export class CircuitSvgScene {
       if (!activeLabelIds.has(id)) {
         entry.el.remove();
         this.labelMap.delete(id);
+      }
+    }
+
+    // 5. Optional unconnected-pin markers in static view
+    this.overlayLayer.replaceChildren();
+    if (style.showUnconnectedPins) {
+      const drc = computeDrcReport(doc, routedWires, lookupSymbol);
+      for (const { pin } of drc.unconnectedPins) {
+        this.overlayLayer.appendChild(
+          createSvgEl("circle", {
+            class: "cs-drc-pin",
+            cx: pin.x * grid,
+            cy: pin.y * grid,
+            r: Math.max(3, grid * 0.17),
+          }),
+        );
       }
     }
   }

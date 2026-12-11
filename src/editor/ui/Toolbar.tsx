@@ -238,6 +238,17 @@ export function Toolbar({
       <div class="cs-toolbar-group">
         <button
           type="button"
+          class={`cs-tool-btn ${state.helpOpen.value ? "is-active" : ""}`}
+          aria-label="Keyboard shortcuts help"
+          title="Keyboard shortcuts (?)"
+          onClick={() => {
+            state.helpOpen.value = !state.helpOpen.value;
+          }}
+        >
+          ?
+        </button>
+        <button
+          type="button"
           class={`cs-tool-btn ${state.propertiesOpen.value ? "is-active" : ""}`}
           aria-label={strings.editor.toggleProperties}
           aria-pressed={state.propertiesOpen.value}

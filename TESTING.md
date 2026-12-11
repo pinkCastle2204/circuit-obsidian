@@ -79,3 +79,20 @@
    - Switch to **Select (`V`)** and drag the `or` gate around: confirm connected wires stay attached to pins and re-route cleanly around component bounding boxes without cutting through symbol bodies.
 3. **DRC hints:**
    - Verify unconnected pins show subtle hollow circles and overlapping parts show a red dashed warning outline; toggle **DRC** button in toolbar off and on.
+
+---
+
+## Milestone 4: Full Symbol Set & Polish
+1. **Full symbol palette & configurable components:**
+   - Search and place symbols across all categories (`Passives`, `Semiconductors`, `Sources & Rails`, `Logic Gates`, `ICs`, `Misc`).
+   - Place a `nand` gate and change **Inputs** in Properties from `2` to `4`; verify 4 input pins render on grid.
+   - Place a `Generic IC` (`ic`) and edit `Left pins` / `Right pins` comma-separated names; verify pins resize dynamically.
+2. **Text labels, copy/paste, multi-select:**
+   - Use **Text (`T`)** to add a label, double-click to edit multiline text.
+   - Drag marquee over a subcircuit, press `Ctrl+C`, `Ctrl+V`, `Ctrl+D`; verify pasted parts get fresh IDs, incremented refs, and preserve internal wires.
+3. **Settings & ANSI/IEC switching:**
+   - Open **Settings → Circuit Sketch**, toggle **Logic gate standard** (`IEC`), **Resistor style** (`IEC`), and **Wire crossing style** (`Bridge hop`).
+   - Re-open or refresh the note/editor and verify symbols and wire bridges reflect the selected standard.
+4. **Shortcuts overlay & mobile ergonomics:**
+   - Press `?` (or click `?` in toolbar) to verify all shortcuts are documented.
+   - Test on iPad/phone or responsive mobile emulation (`<= 768px`): verify bottom sheets, >= 44px controls, and two-finger pan/pinch.

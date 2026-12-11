@@ -1,10 +1,13 @@
 import { snapPoint } from "../geometry/transform";
 import type { Point } from "../model/types";
 import {
+  copySelectionAction,
   deleteSelectionAction,
+  duplicateSelectionAction,
   fitDiagramToViewport,
   flipSelectionAction,
   nudgeSelectionAction,
+  pasteClipboardAction,
   resetZoom100,
   rotateSelectionAction,
   selectAllAction,
@@ -328,6 +331,21 @@ export function attachEditorInput(opts: InputControllerOptions): () => void {
       if (lower === "a") {
         e.preventDefault();
         selectAllAction(state);
+        return;
+      }
+      if (lower === "c") {
+        e.preventDefault();
+        copySelectionAction(state);
+        return;
+      }
+      if (lower === "v") {
+        e.preventDefault();
+        pasteClipboardAction(state);
+        return;
+      }
+      if (lower === "d") {
+        e.preventDefault();
+        duplicateSelectionAction(state);
         return;
       }
       if (e.key === "0") {

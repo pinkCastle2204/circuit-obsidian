@@ -1,13 +1,22 @@
 import { describe, expect, it } from "vitest";
 import {
+  copySelectionAction,
+  duplicateSelectionAction,
+  pasteClipboardAction,
+} from "../src/editor/actions";
+import {
+  AddLabelCommand,
   AddPartCommand,
   DeleteSelectionCommand,
+  EditLabelCommand,
   EditPartCommand,
   FlipSelectionCommand,
   HistoryManager,
   MoveSelectionCommand,
   RotateSelectionCommand,
 } from "../src/editor/history";
+import { createEditorState } from "../src/editor/state";
+import { DEFAULT_RENDER_STYLE } from "../src/render/theme";
 import { localToWorld } from "../src/geometry/transform";
 import {
   createEmptyDoc,
@@ -185,5 +194,70 @@ describe("editor/history", () => {
     expect(doc.parts[0]!.value).toBe("10k");
     const undone = history.undo(doc);
     expect(undone.doc.parts[0]!.value).toBe("1");
+  });
+
+  it("copies, pastes, and duplicates subcircuits with fresh ids and remapped pin refs", () => {
+    const initialDoc: CircuitDoc = {
+      v: 1,
+      grid: 20,
+      parts: [
+        { id: "p_r1", type: "resistor", x: 2, y: 2, rot: 0, ref: "R1" },
+        { id: "p_c1", type: "capacitor", x: 8, y: 2, rot: 0, ref: "C1" },
+      ],
+      wires: [
+        {
+          id: "w_1",
+          from: { part: "p_r1", pin: "2" },
+          to: { part: "p_c1", pin: "1" },
+        },
+      ],
+    };
+
+    const state = createEditorState(initialDoc, {
+      snapEnabled: true,
+      showDrc: true,
+      styleOptions: DEFAULT_RENDER_STYLE,
+      isMobile: false,
+    });
+    state.selection.value = {
+      parts: new Set(["p_r1", "p_c1"]),
+      wires: new Set(["w_1"]),
+      labels: new Set(),
+    };
+
+    expect(copySelectionAction(state)).toBe(true);
+    expect(pasteClipboardAction(state)).toBe(true);
+
+    const docAfterPaste = state.doc.value;
+    expect(docAfterPaste.parts).toHaveLength(4);
+    expect(docAfterPaste.wires).toHaveLength(2);
+    const pastedWire = docAfterPaste.wires[1]!;
+    expect("part" in pastedWire.from && pastedWire.from.part).not.toBe("p_r1");
+    expect("part" in pastedWire.to && pastedWire.to.part).not.toBe("p_c1");
+
+    expect(duplicateSelectionAction(state)).toBe(true);
+    expect(state.doc.value.parts).toHaveLength(6);
+  });
+
+  it("adds and edits text labels cleanly with undo", () => {
+    const history = new HistoryManager();
+    let doc = createEmptyDoc(20);
+    doc = history.execute(
+      doc,
+      new AddLabelCommand({ id: "t_1", x: 3, y: 4, text: "CLK" }),
+    );
+    expect(doc.labels).toHaveLength(1);
+    doc = history.execute(
+      doc,
+      new EditLabelCommand(
+        { id: "t_1", x: 3, y: 4, text: "CLK" },
+        { id: "t_1", x: 3, y: 4, text: "CLK_10MHz" },
+      ),
+    );
+    expect(doc.labels?.[0]?.text).toBe("CLK_10MHz");
+    doc = history.undo(doc).doc;
+    expect(doc.labels?.[0]?.text).toBe("CLK");
+    doc = history.undo(doc).doc;
+    expect(doc.labels).toBeUndefined();
   });
 });

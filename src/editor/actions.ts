@@ -1,16 +1,25 @@
 import { getDocBBox, getPartBBox } from "../geometry/bbox";
-import type { Point } from "../model/types";
+import { collectIds, generateShortId, nextRefDesignator } from "../model/ids";
+import {
+  isPinRef,
+  type Part,
+  type Point,
+  type TextLabel,
+  type Wire,
+} from "../model/types";
 import { getSymbol } from "../symbols";
 import {
   DeleteSelectionCommand,
   FlipSelectionCommand,
   MoveSelectionCommand,
+  PasteItemsCommand,
   RotateSelectionCommand,
 } from "./history";
 import {
   applyEditorCommand,
   emptySelection,
   selectionCount,
+  type ClipboardData,
   type EditorState,
 } from "./state";
 
@@ -156,6 +165,150 @@ export function selectAllAction(state: EditorState): void {
     wires: new Set(doc.wires.map((w) => w.id)),
     labels: new Set((doc.labels ?? []).map((l) => l.id)),
   };
+}
+
+let pasteGeneration = 0;
+
+export function buildClipboardFromSelection(
+  state: EditorState,
+): ClipboardData | null {
+  const doc = state.doc.value;
+  const sel = state.selection.value;
+  if (selectionCount(sel) === 0) return null;
+
+  const parts = doc.parts
+    .filter((p) => sel.parts.has(p.id))
+    .map((p) => ({ ...p }));
+  const wires = doc.wires
+    .filter((w) => sel.wires.has(w.id))
+    .map((w) => ({ ...w }));
+  const labels = (doc.labels ?? [])
+    .filter((l) => sel.labels.has(l.id))
+    .map((l) => ({ ...l }));
+
+  let minX = Infinity;
+  let minY = Infinity;
+  for (const p of parts) {
+    minX = Math.min(minX, p.x);
+    minY = Math.min(minY, p.y);
+  }
+  for (const l of labels) {
+    minX = Math.min(minX, l.x);
+    minY = Math.min(minY, l.y);
+  }
+  const anchor = Number.isFinite(minX) ? { x: minX, y: minY } : { x: 0, y: 0 };
+
+  return { parts, wires, labels, anchor };
+}
+
+export function copySelectionAction(state: EditorState): boolean {
+  const clip = buildClipboardFromSelection(state);
+  if (!clip) return false;
+  state.clipboard.value = clip;
+  pasteGeneration = 0;
+  return true;
+}
+
+export function pasteClipboardPayload(
+  state: EditorState,
+  clip: ClipboardData,
+  offset: Point,
+): void {
+  const doc = state.doc.value;
+  const existingIds = collectIds(doc);
+  const partIdMap = new Map<string, string>();
+  const workingDoc = {
+    ...doc,
+    parts: [...doc.parts],
+  };
+
+  const newParts: Part[] = clip.parts.map((p) => {
+    const newId = generateShortId("p", existingIds);
+    existingIds.add(newId);
+    partIdMap.set(p.id, newId);
+
+    const def = getSymbol(p.type);
+    const nextRef =
+      p.ref && def?.defaultRef
+        ? nextRefDesignator(workingDoc, def.defaultRef)
+        : p.ref;
+
+    const cloned: Part = {
+      ...p,
+      id: newId,
+      x: p.x + offset.x,
+      y: p.y + offset.y,
+      ...(nextRef !== undefined ? { ref: nextRef } : {}),
+    };
+    workingDoc.parts.push(cloned);
+    return cloned;
+  });
+
+  const newWires: Wire[] = clip.wires.map((w) => {
+    const newId = generateShortId("w", existingIds);
+    existingIds.add(newId);
+
+    const remapEp = (ep: Wire["from"]): Wire["from"] => {
+      if (isPinRef(ep)) {
+        const mapped = partIdMap.get(ep.part);
+        return mapped ? { ...ep, part: mapped } : { ...ep };
+      }
+      return { ...ep, x: ep.x + offset.x, y: ep.y + offset.y };
+    };
+
+    return {
+      ...w,
+      id: newId,
+      from: remapEp(w.from),
+      to: remapEp(w.to),
+      ...(w.via
+        ? {
+            via: w.via.map((v) => ({
+              ...v,
+              x: v.x + offset.x,
+              y: v.y + offset.y,
+            })),
+          }
+        : {}),
+    };
+  });
+
+  const newLabels: TextLabel[] = clip.labels.map((l) => {
+    const newId = generateShortId("t", existingIds);
+    existingIds.add(newId);
+    return {
+      ...l,
+      id: newId,
+      x: l.x + offset.x,
+      y: l.y + offset.y,
+    };
+  });
+
+  applyEditorCommand(
+    state,
+    new PasteItemsCommand(newParts, newWires, newLabels),
+  );
+  state.selection.value = {
+    parts: new Set(newParts.map((p) => p.id)),
+    wires: new Set(newWires.map((w) => w.id)),
+    labels: new Set(newLabels.map((l) => l.id)),
+  };
+}
+
+export function pasteClipboardAction(state: EditorState): boolean {
+  const clip = state.clipboard.value;
+  if (!clip) return false;
+  pasteGeneration++;
+  const step = 2 * pasteGeneration;
+  pasteClipboardPayload(state, clip, { x: step, y: step });
+  return true;
+}
+
+export function duplicateSelectionAction(state: EditorState): boolean {
+  const clip = buildClipboardFromSelection(state);
+  if (!clip) return false;
+  pasteClipboardPayload(state, clip, { x: 2, y: 2 });
+  return true;
 }
 
 export function clampZoom(zoom: number): number {

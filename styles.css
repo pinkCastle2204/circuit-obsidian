@@ -632,6 +632,61 @@
   margin-top: 0.25rem;
 }
 
+/* Shortcuts help overlay */
+.cs-help-card {
+  width: min(540px, 94vw);
+  max-height: 82vh;
+  display: flex;
+  flex-direction: column;
+  border-radius: var(--radius-m);
+  border: 1px solid var(--background-modifier-border);
+  background-color: var(--background-primary);
+  box-shadow: var(--shadow-s);
+  overflow: hidden;
+}
+
+.cs-help-body {
+  padding: 0.75rem 0.9rem;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+
+.cs-help-group-title {
+  font-size: var(--font-ui-smaller);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
+  margin-bottom: 0.35rem;
+}
+
+.cs-help-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+
+.cs-help-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  font-size: var(--font-ui-small);
+}
+
+.cs-kbd {
+  padding: 0.15rem 0.4rem;
+  font-family: var(--font-monospace);
+  font-size: var(--font-ui-smaller);
+  border-radius: var(--radius-s);
+  border: 1px solid var(--background-modifier-border);
+  background-color: var(--background-secondary);
+  color: var(--text-normal);
+  white-space: nowrap;
+}
+
 /* Mobile bottom-sheet layout */
 .cs-editor-root.is-mobile-layout .cs-tool-btn {
   min-width: 44px;
