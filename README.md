@@ -31,7 +31,7 @@ Draw clean electronic schematics and digital logic diagrams visually inside Obsi
 
 1. Install **BRAT** from Obsidian Community Plugins.
 2. Open **Settings → BRAT → Add Beta plugin**.
-3. Enter this repository URL and click **Add Plugin**.
+3. Enter `https://github.com/pinkCastle2204/circuit-obsidian` and click **Add Plugin**.
 4. Enable **Circuit Sketch** under **Settings → Community plugins**.
 
 ### Manual Installation

@@ -4,7 +4,7 @@
   "version": "0.1.0",
   "minAppVersion": "1.5.0",
   "description": "Draw circuit diagrams (electronic components, logic gates, wires) visually and embed them inline as theme-aware SVGs.",
-  "author": "Circuit Sketch Contributors",
-  "authorUrl": "https://github.com/circuit-sketch/circuit-sketch",
+  "author": "odvx",
+  "authorUrl": "https://github.com/pinkCastle2204",
   "isDesktopOnly": false
 }
