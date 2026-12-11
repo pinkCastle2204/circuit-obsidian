@@ -1,0 +1,40 @@
+{
+  "name": "circuit-sketch",
+  "version": "0.1.0",
+  "description": "Draw and embed interactive circuit diagrams (electronic components, logic gates, wires) inline in Obsidian notes.",
+  "main": "main.js",
+  "scripts": {
+    "dev": "node esbuild.config.mjs",
+    "build": "tsc -noEmit -skipLibCheck && node esbuild.config.mjs production",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "lint": "eslint src test",
+    "format": "prettier --write \"src/**/*.{ts,tsx}\" \"test/**/*.ts\" styles.css",
+    "format:check": "prettier --check \"src/**/*.{ts,tsx}\" \"test/**/*.ts\" styles.css",
+    "version": "node version-bump.mjs && git add manifest.json versions.json"
+  },
+  "keywords": [
+    "obsidian",
+    "plugin",
+    "circuit",
+    "schematic",
+    "diagram",
+    "svg"
+  ],
+  "author": "Circuit Sketch Contributors",
+  "license": "MIT",
+  "dependencies": {
+    "@preact/signals": "^2.12.0",
+    "preact": "^11.3.0"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "esbuild": "^0.28.2",
+    "eslint": "^10.16.0",
+    "obsidian": "^1.16.0",
+    "prettier": "^3.10.2",
+    "typescript": "^5.9.3",
+    "typescript-eslint": "^8.75.0",
+    "vitest": "^5.1.2"
+  }
+}

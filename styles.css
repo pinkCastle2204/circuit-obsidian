@@ -1,0 +1,163 @@
+/* Circuit Sketch - Theme-aware styling via Obsidian CSS variables */
+
+.circuit-sketch {
+  position: relative;
+  display: block;
+  margin: 0.75em 0;
+  padding: 0.75rem;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+  background-color: var(--background-primary-alt);
+  color: var(--text-normal);
+  overflow-x: auto;
+}
+
+.circuit-sketch-svg-wrap {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 48px;
+}
+
+.circuit-sketch-svg-wrap .cs-svg {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  color: var(--text-normal);
+}
+
+.cs-svg .cs-part-labels text,
+.cs-svg .cs-label-text {
+  font-family: var(--font-text);
+  fill: var(--text-normal);
+}
+
+.cs-svg .cs-ref-text {
+  font-size: 12px;
+  font-weight: 600;
+  fill: var(--text-normal);
+}
+
+.cs-svg .cs-val-text {
+  font-size: 11px;
+  fill: var(--text-muted);
+}
+
+.cs-svg .cs-sym-text {
+  font-family: var(--font-text);
+  fill: currentColor;
+}
+
+.cs-svg .cs-sym-text.cs-mono {
+  font-family: var(--font-monospace);
+}
+
+.cs-svg .cs-unknown-symbol {
+  color: var(--text-warning);
+}
+
+.cs-svg .cs-wire {
+  color: var(--text-normal);
+}
+
+.cs-svg .cs-junction {
+  color: var(--text-normal);
+}
+
+.circuit-sketch-edit-btn {
+  position: absolute;
+  top: 0.45rem;
+  right: 0.45rem;
+  padding: 0.25rem 0.6rem;
+  font-size: var(--font-ui-smaller);
+  line-height: 1.2;
+  border-radius: var(--radius-s);
+  border: 1px solid var(--background-modifier-border);
+  background-color: var(--background-secondary);
+  color: var(--text-normal);
+  cursor: pointer;
+  opacity: 0;
+  transition:
+    opacity 0.15s ease,
+    background-color 0.15s ease;
+}
+
+.circuit-sketch:hover .circuit-sketch-edit-btn,
+.circuit-sketch:focus-within .circuit-sketch-edit-btn {
+  opacity: 1;
+}
+
+.circuit-sketch-edit-btn:hover {
+  background-color: var(--interactive-accent);
+  color: var(--text-on-accent);
+  border-color: var(--interactive-accent);
+}
+
+@media (hover: none) {
+  .circuit-sketch-edit-btn {
+    opacity: 1;
+    min-height: 36px;
+    padding: 0.35rem 0.75rem;
+  }
+}
+
+.is-mobile .circuit-sketch-edit-btn {
+  opacity: 1;
+  min-height: 44px;
+  padding: 0.4rem 0.85rem;
+}
+
+/* Parse error card */
+.circuit-sketch-error {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  padding: 0.65rem 0.85rem;
+  border-left: 3px solid var(--text-error);
+  background-color: var(--background-secondary);
+  border-radius: var(--radius-s);
+  font-size: var(--font-ui-small);
+}
+
+.circuit-sketch-error-header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.circuit-sketch-error-title {
+  font-weight: 600;
+  color: var(--text-error);
+}
+
+.circuit-sketch-error-loc {
+  font-family: var(--font-monospace);
+  font-size: var(--font-ui-smaller);
+  color: var(--text-muted);
+}
+
+.circuit-sketch-error-message {
+  font-family: var(--font-monospace);
+  font-size: var(--font-ui-smaller);
+  color: var(--text-normal);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.circuit-sketch-error-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 0.25rem;
+}
+
+.circuit-sketch-fix-btn {
+  padding: 0.25rem 0.65rem;
+  font-size: var(--font-ui-smaller);
+  border-radius: var(--radius-s);
+  background-color: var(--interactive-accent);
+  color: var(--text-on-accent);
+  border: none;
+  cursor: pointer;
+}

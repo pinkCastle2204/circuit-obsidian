@@ -1,0 +1,52 @@
+# Circuit Sketch — Manual Test Plan
+
+## Setup
+1. Build the plugin (`npm run build`) or run watch mode (`npm run dev`).
+2. In your Obsidian vault, symlink this repository into `<vault>/.obsidian/plugins/circuit-sketch`:
+   ```bash
+   ln -s /home/odvx/circuit-obsidian /path/to/vault/.obsidian/plugins/circuit-sketch
+   ```
+3. Reload Obsidian (or disable/re-enable **Circuit Sketch** under **Settings → Community plugins**).
+
+---
+
+## Milestone 1: Foundation and Static Render
+1. **Insert new block via command:**
+   - Open a note in Live Preview.
+   - Run command palette → `Circuit Sketch: Insert new circuit`.
+   - Verify a fenced ```` ```circuit ```` block with `"v": 1` JSON is inserted at the cursor.
+2. **Render sample circuit with all 10 M1 symbols:**
+   - Paste the following into a note:
+     ````markdown
+     ```circuit
+     {
+       "v": 1,
+       "grid": 20,
+       "parts": [
+         { "id": "p_bat", "type": "battery", "x": 2, "y": 4, "rot": 0, "ref": "V1", "value": "5V" },
+         { "id": "p_res", "type": "resistor", "x": 6, "y": 2, "rot": 0, "ref": "R1", "value": "330" },
+         { "id": "p_led", "type": "led", "x": 10, "y": 2, "rot": 0, "ref": "D1", "value": "Red" },
+         { "id": "p_gnd", "type": "ground", "x": 12, "y": 6, "rot": 0 },
+         { "id": "p_cap", "type": "capacitor", "x": 6, "y": 6, "rot": 0, "ref": "C1", "value": "100nF" },
+         { "id": "p_ind", "type": "inductor", "x": 16, "y": 2, "rot": 0, "ref": "L1", "value": "10uH" },
+         { "id": "p_dio", "type": "diode", "x": 16, "y": 5, "rot": 0, "ref": "D2", "value": "1N4148" },
+         { "id": "p_and", "type": "and", "x": 6, "y": 11, "rot": 0, "ref": "U1" },
+         { "id": "p_or", "type": "or", "x": 12, "y": 11, "rot": 0, "ref": "U2" },
+         { "id": "p_not", "type": "not", "x": 18, "y": 11, "rot": 0, "ref": "U3" }
+       ],
+       "wires": [
+         { "id": "w_1", "from": { "part": "p_bat", "pin": "1" }, "to": { "part": "p_res", "pin": "1" } },
+         { "id": "w_2", "from": { "part": "p_res", "pin": "2" }, "to": { "part": "p_led", "pin": "1" } },
+         { "id": "w_3", "from": { "part": "p_led", "pin": "2" }, "to": { "part": "p_gnd", "pin": "1" } },
+         { "id": "w_4", "from": { "part": "p_bat", "pin": "2" }, "to": { "x": 12, "y": 5 } }
+       ]
+     }
+     ```
+     ````
+   - Switch between **Live Preview** and **Reading view**: confirm crisp inline SVG rendering with zero clipping.
+   - Switch Obsidian appearance between **Light** and **Dark** themes and change the accent color: verify strokes, labels, and button colors adapt automatically.
+   - Hover over the diagram on desktop: confirm the **Edit** button appears in the top-right corner; on mobile/narrow viewport, confirm the diagram fits cleanly without overflowing and the **Edit** button stays accessible.
+3. **Invalid JSON handling:**
+   - Break a comma or set `"rot": 45` inside a ```` ```circuit ```` block.
+   - Confirm a clear inline error card appears showing the error message and line/column, without blanking the note.
+   - Click **Open JSON / Fix** and verify the cursor jumps to the broken block line in the editor.
